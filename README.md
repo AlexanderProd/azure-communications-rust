@@ -83,6 +83,10 @@ az_communications
     .expect("Error sending email");
 ```
 
+### Sending an email with attachments
+
+The method `send_mail_attached` takes the same parameters as `send_mail` and one more, a list of `Attachment` values (`Attachment::new(name, content_type, bytes)`). The content is encoded to `base64` inside the library. An empty list gives the same request as `send_mail`. Azure limits the total size of an email with its attachments, see the [official documentation](https://learn.microsoft.com/en-us/azure/communication-services/concepts/service-limits#email).
+
 ### Sending an SMS 📱
 
 The `sender_name` argument provided to the `send_sms` method can be either the string of a E.164 formatted phone number or a string of up to 11 alphanumeric characters. The sender phone number needs to be registered in the Azure Communication Services portal. Check the [official documentation](https://learn.microsoft.com/en-us/azure/communication-services/concepts/sms/concepts) for more information.
