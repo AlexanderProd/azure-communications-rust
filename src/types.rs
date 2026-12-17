@@ -6,6 +6,23 @@ pub struct Recipient {
     pub display_name: String,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct Attachment {
+    pub name: String,
+    pub content_type: String,
+    pub content: Vec<u8>,
+}
+
+impl Attachment {
+    pub fn new(name: &str, content_type: &str, content: Vec<u8>) -> Self {
+        Attachment {
+            name: name.to_string(),
+            content_type: content_type.to_string(),
+            content,
+        }
+    }
+}
+
 impl Recipient {
     pub fn new(address: &str, display_name: Option<&str>) -> Self {
         Recipient {
