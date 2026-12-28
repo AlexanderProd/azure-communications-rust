@@ -15,17 +15,24 @@ fn mail_body(
     plain_text_body: Option<&str>,
     html_body: Option<&str>,
     recipients: &[Recipient],
+    copies: &[Recipient],
     attachments: &[Attachment],
 ) -> Value {
-    let mut body = json!({
-        "senderAddress": sender_address,
-        "recipients": {
-            "to": recipients.iter().map(|r| {
+    let list = |recipients: &[Recipient]| {
+        recipients
+            .iter()
+            .map(|r| {
                 json!({
                     "address": r.address,
                     "displayName": r.display_name,
                 })
-            }).collect::<Vec<_>>(),
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut body = json!({
+        "senderAddress": sender_address,
+        "recipients": {
+            "to": list(recipients),
         },
         "content": {
             "subject": subject,
@@ -33,6 +40,9 @@ fn mail_body(
             "html": html_body,
         }
     });
+    if !copies.is_empty() {
+        body["recipients"]["cc"] = list(copies).into();
+    }
     if !attachments.is_empty() {
         body["attachments"] = attachments
             .iter()
@@ -64,6 +74,7 @@ impl AzureCommunicationService {
             html_body,
             recipients,
             Vec::new(),
+            Vec::new(),
         )
         .await
     }
@@ -75,6 +86,7 @@ impl AzureCommunicationService {
         plain_text_body: Option<&str>,
         html_body: Option<&str>,
         recipients: Vec<Recipient>,
+        copies: Vec<Recipient>,
         attachments: Vec<Attachment>,
     ) -> Result<()> {
         let endpoint = &self.endpoint;
@@ -90,6 +102,7 @@ impl AzureCommunicationService {
             plain_text_body,
             html_body,
             &recipients,
+            &copies,
             &attachments,
         )
         .to_string();
@@ -119,15 +132,25 @@ mod tests {
 
     #[test]
     fn body_without_attachments_has_no_field() {
-        let body = mail_body("from@example.com", "Subject", Some("text"), None, &recipients(), &[]);
+        let body = mail_body("from@example.com", "Subject", Some("text"), None, &recipients(), &[], &[]);
         assert!(body.get("attachments").is_none());
+        assert!(body["recipients"].get("cc").is_none());
+        assert_eq!(body["recipients"]["to"][0]["address"], "to@example.com");
+    }
+
+    #[test]
+    fn body_with_copies_has_cc_field() {
+        let copies = vec![Recipient::new("cc@example.com", Some("Cc"))];
+        let body = mail_body("from@example.com", "Subject", Some("text"), None, &recipients(), &copies, &[]);
+        assert_eq!(body["recipients"]["cc"][0]["address"], "cc@example.com");
+        assert_eq!(body["recipients"]["cc"][0]["displayName"], "Cc");
         assert_eq!(body["recipients"]["to"][0]["address"], "to@example.com");
     }
 
     #[test]
     fn body_with_attachment_has_base64_content() {
         let attachment = Attachment::new("a.pdf", "application/pdf", b"%PDF".to_vec());
-        let body = mail_body("from@example.com", "Subject", None, Some("<p>x</p>"), &recipients(), &[attachment]);
+        let body = mail_body("from@example.com", "Subject", None, Some("<p>x</p>"), &recipients(), &[], &[attachment]);
         assert_eq!(body["attachments"][0]["name"], "a.pdf");
         assert_eq!(body["attachments"][0]["contentType"], "application/pdf");
         assert_eq!(body["attachments"][0]["contentInBase64"], "JVBERg==");
